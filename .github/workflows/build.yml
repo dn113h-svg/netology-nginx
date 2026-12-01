@@ -5,6 +5,8 @@ on: push
 jobs:
   build:
     runs-on: ubuntu-24.04
+    env:
+      IMAGE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
     steps:
       - uses: actions/checkout@v6
 
@@ -17,7 +19,7 @@ jobs:
         run: printf '%s' "$YC_REGISTRY_KEY" | docker login cr.yandex -u json_key --password-stdin
 
       - name: Tag image
-        run: docker tag netology-nginx "cr.yandex/crpova8riurs4g91ohrk/netology-nginx:$GITHUB_SHA"
+        run: docker tag netology-nginx "cr.yandex/crpova8riurs4g91ohrk/netology-nginx:$IMAGE_TAG"
 
       - name: Push image
-        run: docker push "cr.yandex/crpova8riurs4g91ohrk/netology-nginx:$GITHUB_SHA"
+        run: docker push "cr.yandex/crpova8riurs4g91ohrk/netology-nginx:$IMAGE_TAG"
