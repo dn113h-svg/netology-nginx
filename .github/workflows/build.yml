@@ -10,3 +10,14 @@ jobs:
 
       - name: Build image
         run: docker build -t netology-nginx .
+
+      - name: Log in to Yandex Container Registry
+        env:
+          YC_REGISTRY_KEY: ${{ secrets.YC_REGISTRY_KEY }}
+        run: printf '%s' "$YC_REGISTRY_KEY" | docker login cr.yandex -u json_key --password-stdin
+
+      - name: Tag image
+        run: docker tag netology-nginx "cr.yandex/crpova8riurs4g91ohrk/netology-nginx:latest
+
+      - name: Push image
+        run: docker push "cr.yandex/crpova8riurs4g91ohrk/netology-nginx:latest"
