@@ -2,10 +2,13 @@ name: Build nginx
 
 on: push
 
+concurrency: ${{ github.ref_type == 'tag' && 'nginx-release' || github.run_id }}
+
 jobs:
   build:
     runs-on: ubuntu-24.04
     env:
+      IMAGE: cr.yandex/crpova8riurs4g91ohrk/netology-nginx
       IMAGE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
     steps:
       - uses: actions/checkout@v6
@@ -19,7 +22,26 @@ jobs:
         run: printf '%s' "$YC_REGISTRY_KEY" | docker login cr.yandex -u json_key --password-stdin
 
       - name: Tag image
-        run: docker tag netology-nginx "cr.yandex/crpova8riurs4g91ohrk/netology-nginx:$IMAGE_TAG"
+        run: docker tag netology-nginx "$IMAGE:$IMAGE_TAG"
 
       - name: Push image
-        run: docker push "cr.yandex/crpova8riurs4g91ohrk/netology-nginx:$IMAGE_TAG"
+        run: docker push "$IMAGE:$IMAGE_TAG"
+
+      - name: Publish latest
+        if: github.ref_type == 'tag'
+        run: |
+          docker tag "$IMAGE:$IMAGE_TAG" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
+
+      - name: Deploy nginx
+        if: github.ref_type == 'tag'
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/deploy_key"
+          ssh -i "$RUNNER_TEMP/deploy_key" -o StrictHostKeyChecking=accept-new "ubuntu@$DEPLOY_HOST" '
+            kubectl -n default rollout restart deployment/nginx-deployment &&
+            kubectl -n default rollout status deployment/nginx-deployment --timeout=3m
+          '
